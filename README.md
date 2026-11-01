@@ -1,9 +1,11 @@
 # ModPerfMonitor「Mod 性能监测器」· 交付文档
 
+> **v2.2.2（2026-11-01）**：修「战斗设置页里改的设置当时生效、重启后失效」——保存改为入队重试 + 落盘后回读自证 + 不受日志开关门控的 `设置落盘/整批保存被拒` 日志。
+
 > 2026-10-12 · 目标游戏构建：**0.30.0**（`DesktopNew\植物大战僵尸杂交版0.30\植物大战僵尸杂交重制版\`；
 > 解包源码在 `...\植物大战僵尸杂交版0.30\unpack\`）
 > 形态：纯托管运行时 Mod（`mod.json` + `Runtime/ModAssembly.dll`）
-> Mod ID：`modperfmonitor` · 版本 **2.0.0** · 入口类 `ModPerfMonitorEntry`
+> Mod ID：`modperfmonitor` · 版本 **2.2.2** · 入口类 `ModPerfMonitorEntry`
 
 ---
 

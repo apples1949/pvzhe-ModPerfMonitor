@@ -154,6 +154,15 @@ public sealed class ModPerfMonitorEntry : IXWModRuntimeEntry
 
 	/// <summary>★ v2.2.0：运行上下文缓存（读/写 showPanel 设置用）。</summary>
 	internal static XWModRuntimeContext _ctxRef;
+
+	/// <summary>
+	/// ★ 2026-11-01（玩家反馈「战斗设置页里改的设置当时生效、重启后失效」）：
+	/// `showPanel` 的两处写盘（F7 热键 / 配置页复选框）原先都是
+	/// `_ctxRef?.Settings?.TrySave(ch, out _)` **返回值丢掉** ⇒ 宿主整批拒绝时面板照样翻、
+	/// 文件没动，下一次启动又回到旧值。改走哨兵：下一帧落盘 + 失败逐键重试 +
+	/// 落盘后回读自证 + 不受日志门控的提示。见 runtime_src/SettingsPersist.cs。
+	/// </summary>
+	private static SettingsPersist _persist;
 	private Callable _tick;
 	private bool _started;
 	private int _faultCode;
@@ -298,6 +307,7 @@ public sealed class ModPerfMonitorEntry : IXWModRuntimeEntry
 		try
 		{
 			_ctxRef = context;   // ★ v2.2.0：配置页按钮要读写 showPanel
+			_persist = new SettingsPersist(context, "[ModPerfMonitor] ");
 			// ★ v2.2.1：启动时读「打开游戏时显示面板」，并订阅配置变更（宿主 applyMode=immediate 会推过来）
 			ReadPanelWanted();
 			try
@@ -409,6 +419,8 @@ public sealed class ModPerfMonitorEntry : IXWModRuntimeEntry
 		//   插好后停止全树查找，摊到每帧 ≈ 几微秒）。modName 必须与 mod.json 的 name 逐字一致 ——
 		//   注入器靠「该富文本是否以本 Mod 名开头」判定归属，不匹配就一个字都不会插。
 		try { SponsorQrInjector.Tick(Engine.GetMainLoop() as SceneTree, "Mod 性能监测器", _ctxRef?.PackageRoot ?? "", "Resources/SponsorQR.png"); } catch { }
+		// ★ 2026-11-01：补写上一帧还没落盘的配置（失败逐键重试 + 不门控日志）
+		try { _persist?.Tick(); } catch { }
 
 		long t0 = Stopwatch.GetTimestamp();
 		try
@@ -1104,7 +1116,8 @@ public sealed class ModPerfMonitorEntry : IXWModRuntimeEntry
 			{
 				var ch = new System.Collections.Generic.Dictionary<string, object>();
 				ch["showPanel"] = _panelWanted;
-				_ctxRef?.Settings?.TrySave(ch, out XWModSettingsSaveResult _);
+				// ★ 2026-11-01：入队（下一帧落盘 + 失败逐键重试 + 不门控日志）
+				if (_persist != null) { _persist.SetMany(ch); }
 			}
 			catch { }
 		}
@@ -1649,7 +1662,8 @@ public sealed class ModPerfMonitorEntry : IXWModRuntimeEntry
 			{
 				var ch = new System.Collections.Generic.Dictionary<string, object>();
 				ch["showPanel"] = want;
-				_ctxRef?.Settings?.TrySave(ch, out XWModSettingsSaveResult _);
+				// ★ 2026-11-01：入队（下一帧落盘 + 失败逐键重试 + 不门控日志）
+				if (_persist != null) { _persist.SetMany(ch); }
 			}
 			catch { }
 		}
